@@ -1,0 +1,588 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUAT BELAJAR KALIAN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080a10;color:#f5f6fa;font-family:Arial,sans-serif}
+header{padding:22px;text-align:center;background:#111827;border-bottom:1px solid #263247}
+h1{font-size:23px;margin:0;color:#60a5fa}
+header p{color:#9ca3af;font-size:13px}
+.container{max-width:650px;margin:auto;padding:18px}
+.card{background:#111827;border:1px solid #263247;border-radius:16px;padding:20px;margin:15px 0}
+h2{font-size:20px;margin-top:0}
+input,select{width:100%;padding:13px;margin:7px 0 15px;background:#080a10;color:white;border:1px solid #374151;border-radius:9px;font-size:15px}
+button{border:0;border-radius:9px;padding:13px 16px;background:#2563eb;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.primary{width:100%}
+.secondary{background:#374151}
+.hidden{display:none!important}
+.muted{color:#9ca3af;font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+.tabs button{flex:1}
+.tabs .active{background:#2563eb}
+.question{font-size:18px;line-height:1.5;margin:18px 0}
+.option{display:block;width:100%;text-align:left;margin:9px 0;background:#1f2937;border:1px solid #374151}
+.option.selected{background:#1d4ed8;border-color:#60a5fa}
+.topbar{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.timer{color:#fbbf24;font-weight:bold}
+.progress{height:7px;background:#374151;border-radius:10px;overflow:hidden;margin:12px 0}
+.progress div{height:100%;background:#3b82f6;width:0}
+#warning{position:fixed;inset:0;background:#8b0000;z-index:99;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+#warning h1{font-size:30px;color:white}
+#warning p{font-size:17px}
+#warning button{background:white;color:#8b0000}
+.result{padding:14px;background:#1f2937;border-radius:10px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:10px;border-bottom:1px solid #374151;text-align:left}
+.small{font-size:12px;color:#9ca3af}
+</style>
+</head>
+<body>
+
+<header>
+<h1>BUAT BELAJAR KALIAN</h1>
+<p>Media Asesmen Bahasa Arab Kelas VII</p>
+</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<section id="login" class="card">
+<h2>Selamat Datang!</h2>
+<div class="tabs">
+<button id="tabSiswa" class="active" onclick="showLogin('siswa')">LOGIN SISWA</button>
+<button id="tabGuru" class="secondary" onclick="showLogin('guru')">LOGIN GURU</button>
+</div>
+
+<div id="formSiswa">
+<label>Nama lengkap</label>
+<input id="namaSiswa" placeholder="Masukkan nama lengkap">
+<label>Kelas</label>
+<select id="kelasSiswa">
+<option value="">Pilih kelas</option>
+<option>7A </option><option>7B </option>
+<option>7C </option><option>7D </option>
+<option>7E </option><option>7F </option>
+<option>7G </option>
+</select>
+<label>Kode ujian</label>
+<input id="kodeUjian" placeholder="Masukkan kode ujian">
+<button class="primary" onclick="loginSiswa()">MASUK UJIAN</button>
+</div>
+
+<div id="formGuru" class="hidden">
+<label>Username guru</label>
+<input id="usernameGuru" placeholder="Masukkan username">
+<label>Password guru</label>
+<input id="passwordGuru" type="password" placeholder="Masukkan password">
+<button class="primary" onclick="loginGuru()">LOGIN GURU</button>
+<p class="small">Akun guru diverifikasi melalui server.</p>
+</div>
+</section>
+
+<!-- HALAMAN UJIAN -->
+<section id="exam" class="hidden">
+<div class="card">
+<div class="topbar">
+<strong id="studentLabel">Peserta</strong>
+<span class="timer" id="timer">60:00</span>
+</div>
+<div class="progress"><div id="progressBar"></div></div>
+<div class="muted" id="questionNumber"></div>
+<div class="question" id="questionText"></div>
+<div id="options"></div>
+<div class="topbar">
+<button class="secondary" onclick="previousQuestion()">SEBELUMNYA</button>
+<button onclick="nextQuestion()">BERIKUTNYA</button>
+</div>
+<button class="primary" style="margin-top:15px;background:#dc2626" onclick="confirmSubmit()">SELESAI UJIAN</button>
+</div>
+</section>
+
+<!-- HASIL -->
+<section id="result" class="card hidden">
+<h2>Hasil Ujian</h2>
+<div id="resultContent"></div>
+<button class="primary" onclick="location.reload()">KEMBALI</button>
+</section>
+
+<!-- DASHBOARD GURU -->
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2>Dashboard Guru</h2>
+<p class="muted">Rekap hasil ujian siswa</p>
+<button onclick="loadTeacherData()">PERBARUI DATA</button>
+<button class="secondary" onclick="logoutGuru()">KELUAR</button>
+<div id="teacherData" style="overflow-x:auto;margin-top:15px"></div>
+</div>
+</section>
+
+</div>
+
+<div id="warning" class="hidden">
+<div>
+<h1>PERINGATAN!</h1>
+<p>Jangan keluar dari halaman ujian!</p>
+<p id="strikeText">Peringatan 1 dari 3</p>
+<button onclick="closeWarning()">SAYA MENGERTI</button>
+</div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+
+<script>
+// =====================================
+// FIREBASE CONFIGURATION
+// Isi dengan konfigurasi project Firebase kamu
+// =====================================
+const firebaseConfig = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "ISI_PROJECT.firebaseapp.com",
+  projectId: "ISI_PROJECT",
+  appId: "ISI_APP_ID"
+};
+
+let firebaseReady = false;
+let auth, db, functions;
+
+try{
+  if(firebaseConfig.apiKey !== "ISI_API_KEY"){
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    functions = firebase.functions();
+    firebaseReady = true;
+  }
+}catch(e){
+  console.error(e);
+}
+
+// =====================================
+// PENGATURAN UJIAN
+// =====================================
+const EXAM_CODE = "BARAB11";
+const DURATION = 60 * 60;
+
+let student = {};
+let questions = [];
+let current = 0;
+let answers = {};
+let remaining = DURATION;
+let timerInterval = null;
+let strikes = 0;
+let warningOpen = false;
+let submitted = false;
+let audioContext = null;
+
+// =====================================
+// BANK SOAL BAHASA ARAB
+// =====================================
+const questionBank = [
+{
+q:"Jawaban yang tepat untuk ucapan صَبَاحُ الْخَيْرِ adalah ...",
+o:["صَبَاحُ النُّوْرِ","مَسَاءُ الْخَيْرِ","مَعَ السَّلَامَةِ","شُكْرًا"],
+a:0
+},
+{
+q:"Bahasa Arab dari siswa laki-laki adalah ...",
+o:["طَالِبٌ","طَالِبَةٌ","مُدَرِّسَةٌ","مَدْرَسَةٌ"],
+a:0
+},
+{
+q:"Kata tunjuk untuk perempuan adalah ...",
+o:["هَذَا","ذَلِكَ","هَذِهِ","هُوَ"],
+a:2
+},
+{
+q:"Kata ganti orang kedua tunggal laki-laki adalah ...",
+o:["أَنَا","أَنْتَ","هِيَ","هُوَ"],
+a:1
+},
+{
+q:"Jawaban yang tepat untuk pertanyaan مِنْ أَيْنَ أَنْتَ؟ jika berasal dari Gorontalo adalah ...",
+o:["أَنَا طَالِبٌ","اِسْمِيْ أَحْمَدُ","أَنَا مِنْ غُورُونْتَالُو","هَذَا كِتَابٌ"],
+a:2
+},
+{
+q:"Dalam bacaan, nama tokoh yang disebutkan adalah ...",
+o:["أَحْمَدُ","عَلِيٌّ","فَاطِمَةُ","مُحَمَّدٌ"],
+a:0
+},
+{
+q:"Subjek dalam jumlah ismiyah disebut ...",
+o:["خَبَرٌ","فِعْلٌ","مُبْتَدَأٌ","حَرْفٌ"],
+a:2
+},
+{
+q:"Arti kata مُدَرِّسٌ adalah ...",
+o:["Murid","Guru laki-laki","Sekolah","Buku"],
+a:1
+},
+{
+q:"Arti kalimat هُوَ طَالِبٌ فِي الْمَدْرَسَةِ adalah ...",
+o:["Dia guru di sekolah","Dia siswi di rumah","Saya siswa di sekolah","Dia siswa di sekolah"],
+a:3
+},
+{
+q:"Pasangan kalimat yang benar adalah ...",
+o:["هَذَا وَلَدٌ / هَذِهِ بِنْتٌ","هَذِهِ وَلَدٌ / هَذَا بِنْتٌ","هُوَ بِنْتٌ / هِيَ وَلَدٌ","هَذَا بِنْتٌ / هَذِهِ وَلَدٌ"],
+a:0
+},
+{
+q:"صَبَاحُ الْخَيْرِ dijawab dengan صَبَاحُ النُّوْرِ.",
+tf:true
+},
+{
+q:"مَا اسْمُكَ؟ dapat dijawab dengan اسْمِيْ ...",
+tf:true
+},
+{
+q:"Kalimat هَذَا صَدِيْقَتِيْ benar untuk menyebut teman perempuan.",
+tf:false
+},
+{
+q:"مَعَ السَّلَامَةِ merupakan ucapan perpisahan.",
+tf:true
+},
+{
+q:"مِنْ أَيْنَ أَنْتَ؟ digunakan untuk menanyakan nama seseorang.",
+tf:false
+}
+];
+
+function shuffle(arr){
+  let a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function prepareQuestions(){
+  questions=shuffle(questionBank).map(q=>{
+    if(q.tf!==undefined) return {...q};
+    const choices=q.o.map((text,index)=>({text,correct:index===q.a}));
+    const mixed=shuffle(choices);
+    return {...q,o:mixed.map(x=>x.text),a:mixed.findIndex(x=>x.correct)};
+  });
+}
+
+// =====================================
+// LOGIN
+// =====================================
+function showLogin(type){
+  document.getElementById("formSiswa").classList.toggle("hidden",type!=="siswa");
+  document.getElementById("formGuru").classList.toggle("hidden",type!=="guru");
+  document.getElementById("tabSiswa").classList.toggle("active",type==="siswa");
+  document.getElementById("tabGuru").classList.toggle("active",type==="guru");
+  document.getElementById("tabSiswa").classList.toggle("secondary",type!=="siswa");
+  document.getElementById("tabGuru").classList.toggle("secondary",type!=="guru");
+}
+
+function loginSiswa(){
+  const nama=document.getElementById("namaSiswa").value.trim();
+  const kelas=document.getElementById("kelasSiswa").value;
+  const kode=document.getElementById("kodeUjian").value.trim();
+
+  if(!nama||!kelas||!kode){
+    alert("Lengkapi semua data!");
+    return;
+  }
+  if(kode!==EXAM_CODE){
+    alert("Kode ujian salah!");
+    return;
+  }
+
+  student={nama,kelas};
+  startExam();
+}
+
+// =====================================
+// LOGIN GURU TANPA EMAIL
+// Memerlukan Firebase Cloud Function
+// bernama loginGuru yang mengembalikan token.
+// =====================================
+async function loginGuru(){
+  const username=document.getElementById("usernameGuru").value.trim().toLowerCase();
+  const password=document.getElementById("passwordGuru").value;
+
+  if(!username||!password){
+    alert("Isi username dan password!");
+    return;
+  }
+
+  if(!firebaseReady){
+    alert("Firebase belum dikonfigurasi.");
+    return;
+  }
+
+  try{
+    const call=functions.httpsCallable("loginGuru");
+    const response=await call({username,password});
+    const credential=await auth.signInWithCustomToken(response.data.token);
+
+    const doc=await db.collection("users").doc(credential.user.uid).get();
+
+    if(!doc.exists||doc.data().role!=="teacher"){
+      await auth.signOut();
+      alert("Akses guru ditolak!");
+      return;
+    }
+
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    loadTeacherData();
+
+  }catch(error){
+    console.error(error);
+    alert("Username atau password salah, atau server guru belum disiapkan.");
+  }
+}
+
+function logoutGuru(){
+  if(auth) auth.signOut();
+  location.reload();
+}
+
+// =====================================
+// MULAI UJIAN
+// =====================================
+function startExam(){
+  prepareQuestions();
+  current=0;
+  answers={};
+  remaining=DURATION;
+  strikes=0;
+  submitted=false;
+
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("exam").classList.remove("hidden");
+  document.getElementById("studentLabel").textContent=student.nama+" - "+student.kelas;
+
+  renderQuestion();
+  startTimer();
+}
+
+function renderQuestion(){
+  const q=questions[current];
+  document.getElementById("questionNumber").textContent=
+    "Soal "+(current+1)+" dari "+questions.length;
+
+  document.getElementById("progressBar").style.width=
+    ((current+1)/questions.length*100)+"%";
+
+  document.getElementById("questionText").textContent=q.q;
+
+  const area=document.getElementById("options");
+  area.innerHTML="";
+
+  let choices=q.tf?["Benar","Salah"]:q.o;
+
+  choices.forEach((choice,index)=>{
+    const btn=document.createElement("button");
+    btn.className="option"+(answers[current]===index?" selected":"");
+    btn.textContent=String.fromCharCode(65+index)+". "+choice;
+    btn.onclick=()=>{
+      answers[current]=index;
+      renderQuestion();
+    };
+    area.appendChild(btn);
+  });
+}
+
+function nextQuestion(){
+  if(current<questions.length-1){
+    current++;
+    renderQuestion();
+  }
+}
+
+function previousQuestion(){
+  if(current>0){
+    current--;
+    renderQuestion();
+  }
+}
+
+// =====================================
+// TIMER
+// =====================================
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    remaining--;
+    const min=Math.floor(remaining/60);
+    const sec=remaining%60;
+    document.getElementById("timer").textContent=
+      String(min).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+
+    if(remaining<=0){
+      clearInterval(timerInterval);
+      submitExam();
+    }
+  },1000);
+}
+
+// =====================================
+// PERINGATAN KELUAR HALAMAN
+// =====================================
+function playAlarm(){
+  try{
+    audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();
+    const oscillator=audioContext.createOscillator();
+    const gain=audioContext.createGain();
+    oscillator.type="sawtooth";
+    oscillator.frequency.value=900;
+    gain.gain.value=0.15;
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    setTimeout(()=>oscillator.stop(),800);
+  }catch(e){}
+}
+
+function triggerWarning(){
+  if(submitted||warningOpen)return;
+  strikes++;
+  warningOpen=true;
+  playAlarm();
+
+  document.getElementById("strikeText").textContent=
+    "Peringatan "+strikes+" dari 3";
+
+  document.getElementById("warning").classList.remove("hidden");
+
+  if(strikes>=3){
+    setTimeout(()=>{
+      if(!submitted)submitExam();
+    },1500);
+  }
+}
+
+function closeWarning(){
+  document.getElementById("warning").classList.add("hidden");
+  warningOpen=false;
+}
+
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)triggerWarning();
+});
+
+window.addEventListener("blur",triggerWarning);
+
+window.addEventListener("beforeunload",e=>{
+  if(!submitted&&document.getElementById("exam").classList.contains("hidden")===false){
+    e.preventDefault();
+    e.returnValue="";
+  }
+});
+
+// =====================================
+// NILAI DAN HASIL
+// =====================================
+function confirmSubmit(){
+  if(confirm("Yakin ingin menyelesaikan ujian?")){
+    submitExam();
+  }
+}
+
+async function submitExam(){
+  if(submitted)return;
+  submitted=true;
+  clearInterval(timerInterval);
+
+  let correct=0;
+  questions.forEach((q,index)=>{
+    if(answers[index]===q.a)correct++;
+  });
+
+  const score=Math.round(correct/questions.length*100);
+
+  document.getElementById("exam").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+
+  document.getElementById("resultContent").innerHTML=`
+    <div class="result">Nama: ${escapeHTML(student.nama)}</div>
+    <div class="result">Kelas: ${escapeHTML(student.kelas)}</div>
+    <div class="result">Jawaban benar: ${correct} dari ${questions.length}</div>
+    <div class="result"><h2>Nilai: ${score}</h2></div>
+  `;
+
+  if(firebaseReady){
+    try{
+      await db.collection("hasil_ujian").add({
+        nama:student.nama,
+        kelas:student.kelas,
+        benar:correct,
+        total:questions.length,
+        nilai:score,
+        waktu:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }catch(e){
+      console.error("Gagal menyimpan hasil",e);
+      alert("Nilai tampil, tetapi gagal disimpan ke server.");
+    }
+  }
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,char=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+// =====================================
+// DASHBOARD GURU
+// =====================================
+async function loadTeacherData(){
+  if(!firebaseReady)return;
+
+  const area=document.getElementById("teacherData");
+  area.textContent="Memuat data...";
+
+  try{
+    const snapshot=await db.collection("hasil_ujian")
+      .orderBy("waktu","desc").get();
+
+    if(snapshot.empty){
+      area.textContent="Belum ada hasil ujian.";
+      return;
+    }
+
+    const table=document.createElement("table");
+    table.innerHTML="<tr><th>Nama</th><th>Kelas</th><th>Benar</th><th>Nilai</th></tr>";
+
+    snapshot.forEach(doc=>{
+      const d=doc.data();
+      const tr=document.createElement("tr");
+
+      [d.nama,d.kelas,d.benar+"/"+d.total,d.nilai].forEach(value=>{
+        const td=document.createElement("td");
+        td.textContent=value??"-";
+        tr.appendChild(td);
+      });
+
+      table.appendChild(tr);
+    });
+
+    area.innerHTML="";
+    area.appendChild(table);
+
+  }catch(error){
+    console.error(error);
+    area.textContent="Gagal mengambil data. Periksa aturan Firestore.";
+  }
+}
+</script>
+</body>
+</html>
